@@ -41,7 +41,7 @@ C:\QS-Suite\
 ### Schritt 2: build.bat als Administrator ausführen
 - Rechtsklick auf `build.bat` → "Als Administrator ausführen"
 - Der Build dauert ca. 3–5 Minuten
-- Ausgabe: `C:\QS-Suite\Installer\QS-Suite_Setup_v1.0.exe`
+- Ausgabe: `C:\QS-Suite\Installer\QS-Suite_Setup_v2.0.exe`
 
 ## Was der Installer macht
 - Installiert QS-Suite nach `C:\Program Files\QS-Suite\`
