@@ -10,3 +10,7 @@ dist/
 *.pdf
 Installer/
 datenbank/
+# Generator-Ausgaben und lokale Umgebungen
+training/
+venv/
+.venv/

@@ -31,6 +31,7 @@ C:\QS-Suite\
   import_export.py
   modul_1_messmittel.py
   zeichnungsstempel.py
+  masserkennung.py         ← Maßerkennung (Qt-frei)
   runtime_hook.py
   QS-Suite.spec
   build.bat
@@ -62,3 +63,12 @@ C:\QS-Suite\
 | reportlab | PDF-Export |
 | openpyxl | Excel-Export |
 | numpy + opencv | Bildverarbeitung |
+
+## Entwicklungswerkzeuge (werden NICHT in den Installer gebündelt)
+| Datei | Zweck |
+|---|---|
+| zeichnungsgenerator.py | Synthetische Zeichnungen + Ground-Truth für Training/Test |
+| zeichnungs_eval.py | Kennzahlen der Maßerkennung (Präzision/Recall/F1) |
+| tests/ | Unit-Tests: `python -m unittest discover -s tests -v` |
+
+Details: `docs/PLAN_Zeichnungserkennung.md`

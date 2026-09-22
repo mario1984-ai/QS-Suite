@@ -400,7 +400,6 @@ def _masse_aus_zeichnung(seite):
                 if j in ra_verwendet or j==i: continue
                 if abs(cy2-cy)<6 and 0<(x02-x1)<55:
                     masse_gefunden.append(f"{text} {t2}")
-                    ra_gebruikt = True
                     ra_verwendet.add(i); ra_verwendet.add(j); break
         elif text == 'A':
             for cx2,cy2,t2,x02,x12 in wl:
@@ -408,11 +407,10 @@ def _masse_aus_zeichnung(seite):
                         and re.search(r'[0-9]',t2)
                         and t2 not in ('01','08')):
                     masse_gefunden.append(f"0,02 A")
-                    ra_gebruikt = True
                     ra_verwendet.add(i); break
 
     for i, (cx, cy, text, x0, x1) in enumerate(wl):
-        if i in ra_gebruikt if False else i in ra_gebruikt if False else False: continue
+        if i in ra_verwendet: continue
         if ausschliessen(cx, cy): continue
         if text in ('Ra','Rz','Rmax','A'): continue
         if ja(text):

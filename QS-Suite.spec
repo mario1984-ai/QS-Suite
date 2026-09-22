@@ -24,6 +24,7 @@ a = Analysis(
         (r'C:\QS-Suite\import_export.py',          '.'),
         (r'C:\QS-Suite\modul_1_messmittel.py',     '.'),
         (r'C:\QS-Suite\zeichnungsstempel.py',      '.'),
+        (r'C:\QS-Suite\masserkennung.py',         '.'),
         # EMPB-Vorlage mitbündeln
         (r'C:\QS-Suite\EMPB_Vorlage.docx',         '.'),
     ],
@@ -38,6 +39,7 @@ a = Analysis(
         'datenbank', 'einstellungen_dialog', 'login_dialog',
         'pruefberichte', 'gewindemessung', 'pdf_erkennung',
         'import_export', 'modul_1_messmittel', 'zeichnungsstempel',
+        'masserkennung',
     ],
     hookspath=[],
     runtime_hooks=['runtime_hook.py'],
