@@ -3,8 +3,10 @@
 Stand: 2026-09-22 · Branch `claude/chat-fable-drawing-generator-631dnw`
 
 > Hinweis zur Entstehung: Der vorherige Chatverlauf war in dieser Sitzung nicht verfügbar.
-> Dieses Dokument rekonstruiert das Vorhaben aus dem Repository-Stand (Initial-Commit) und
-> ersetzt keine Absprachen, die dort getroffen wurden. Abweichungen bitte hier nachtragen.
+> Dieses Dokument rekonstruiert das Vorhaben aus dem Repository-Stand (Initial-Commit) und aus
+> dem Artefakt „Maßkontrolle“ vom 16.09.2026 (docTR-Bewertung, siehe §4.5). Das lokale Projekt
+> `C:\Python\QS-Suite` (Viewer, OCR, docTR-Training) liegt nicht im GitHub-Repo; Absprachen
+> von dort bitte hier nachtragen.
 
 ---
 
@@ -48,7 +50,7 @@ Nummerierung. Die Stempelnummer auf der Zeichnung und „Maß i“ im Prüfberic
 | B6 | Gedrehte Maßtexte (DIN-üblich bei vertikalen Maßen) werden nur zu ~35 % gefunden (Messung §4) | hoch | Stufe 1 |
 | B7 | Fehlalarme in Rauheitslegende und Schriftfeld, sobald das Layout vom Lagernabe-Layout abweicht (Messung §4) | hoch | Stufe 1 |
 | B8 | Erkennung war nur mit PyQt6 importierbar → nicht testbar, nicht per CLI auswertbar | mittel | **behoben**: `masserkennung.py` (Qt-frei) |
-| B9 | Keine Tests, kein Datensatz, keine Kennzahl | hoch | **behoben**: Generator, Eval, 28 Unit-Tests |
+| B9 | Keine Tests, kein Datensatz, keine Kennzahl | hoch | **behoben**: Generator, Eval, docTR-Export, 37 Unit-Tests |
 | B10 | `Stempel` trug keinen Text → Bericht konnte den Stempel nicht mit einem Maß verknüpfen | mittel | **behoben**: `Stempel.text` (optional, rückwärtskompatibel) |
 | B11 | `modul_1_messmittel.schicht2_ki_erkennung` (Kalibrierscheine) nutzt `anthropic`-Client mit `claude-sonnet-4-6`; kein Key-Handling in der GUI, `anthropic` ist nur im Build gelistet | niedrig (anderes Modul) | Hinweis: aktuelle Modell-IDs sind `claude-sonnet-5` / `claude-opus-5`; bei Umstellung Modell-Doku prüfen |
 | B12 | `QS-Suite.spec`, `ANLEITUNG` kannten das neue Modul nicht | — | **behoben** (Datei + hiddenimport ergänzt) |
@@ -132,6 +134,52 @@ python zeichnungs_eval.py training --details
 Wichtig: Synthetik ist nicht die Realität (Fonts, CAD-Textexport wie `(cid:1)`, gespiegelte Zeichen bei Pro/E).
 Die Basislinie zeigt strukturelle Schwächen, ersetzt aber keine echten Referenz-PDFs.
 
+### 4.4 `doctr_export.py` — Trainingsdatensatz für docTR
+
+Wandelt die Generator-Ausgabe in das Format von `doctr.datasets.DetectionDataset` um
+(`images/` + `labels.json` mit `img_dimensions`, `img_hash` = SHA256, `polygons` als absolute
+Pixel-Vierecke; wahlweise Mehrklassen-Dict nach Maßtyp). Es werden **nur Prüfmaße** markiert,
+alles andere (Schriftfeld, Rahmen, Legende, Hinweise) bleibt unmarkiert und wirkt als Negativbeispiel.
+
+```
+python zeichnungsgenerator.py --anzahl 400 --ausgabe training --seed 42
+python doctr_export.py training --ausgabe doctr_ds --dpi 150 --val-anteil 0.2 --scan
+python references/detection/train_pytorch.py db_resnet50 --train_path doctr_ds/train --val_path doctr_ds/val --epochs 5 --pretrained
+```
+
+`--scan` simuliert Scans (Graustufen, Drehung ±1,5°, Unschärfe, Rauschen, Kontrast, JPEG) und dreht
+die Polygone mit; die Drehung ist gegen `PIL.Image.rotate` getestet. Rendering über pypdfium2
+(bereits als pdfplumber-Abhängigkeit im Projekt) oder pdf2image.
+
+Format-Quelle: docTR `references/detection/README.md` (Stand 09/2026). Ich bin mir bei der Reihenfolge in
+`img_dimensions` (dort als Breite, Höhe beschrieben) nicht zu 100 % sicher; `DetectionDataset` wertet das Feld
+nach dem Quelltext nicht aus, nur `polygons`. Bitte beim ersten Training gegen die installierte docTR-Version verifizieren.
+
+### 4.5 Befund aus der docTR-Bewertung vom 16.09.2026 („Maßkontrolle“)
+
+docTR `db_resnet50`, trainiert mit **Ersatzlabels** (Pseudo-Labels) auf 70 echten Scans, 80 Ausschnitte bewertet:
+
+| Bewertung | Anzahl |
+|---|---|
+| gut (Box auf einem Maß) | 12 |
+| schlecht | 68 |
+| unklar | 0 |
+
+Gesamteindruck laut Bewertung: „Sehr viele Bereiche gerahmt, die keine Maße sind oder in Schriftfeldern hängen.“
+Kein Zusammenhang zwischen Vertrauenswert und Qualität erkennbar (schlechte Boxen bei 0,3 wie bei 0,7).
+
+Ursache aus Sicht der Trainingsdaten: Ersatzlabels aus einem allgemeinen Textdetektor markieren **jeden Text**.
+Das Modell lernt damit „Text finden“, nicht „Maß finden“. Genau hier setzt der Generator an: exakte Maß-Labels,
+Schriftfeld und Legende als Negativbeispiele, in beliebiger Menge.
+
+Empfohlener Datenmix für die nächste Trainingsrunde:
+1. Synthetisch (Generator, `--scan`): 300–500 Blätter, alle Bauteiltypen und Profile.
+2. Echte Scans: nur die 12 als „gut“ bewerteten Boxen plus manuell ergänzte Maße auf 5–10 Blättern
+   (Ground-Truth im Generator-JSON-Format, dann derselbe Export). Schlechte Ersatzlabels raus.
+3. Validierung ausschließlich auf echten, handgeprüften Blättern; Kennzahl ist der Anteil Boxen auf Maßen,
+   nicht der docTR-interne Textdetektions-Score.
+4. Danach erneut „Maßkontrolle“ mit derselben Stichprobenlogik (über Vertrauen gestreut, dichte und dünne Blätter).
+
 ---
 
 ## 5. Stufenplan
@@ -159,10 +207,11 @@ Ziel: F1 ≥ 0,90 auf dem synthetischen Set **und** unverändert 34/34 auf Lager
 - Modell: kleiner Entscheidungsbaum oder logistische Regression, trainiert auf Generator-Ground-Truth (Labels kostenlos) + Referenz-PDFs.
 - Ohne externe Bibliothek machbar (Entscheidungsbaum in reinem Python); mit **scikit-learn (BSD)** deutlich komfortabler → **Freigabe nötig**.
 
-### Stufe 4 — Raster-/Scan-Zeichnungen (nur wenn benötigt)
-- Objektdetektor auf gerenderten Seiten; YOLO-Labels werden bereits erzeugt (`--png` rendert über Poppler).
-- Lizenzhinweis: `ultralytics` (YOLOv8) ist **AGPL-3.0** → laut Vorgabe vermeiden. Alternativen: `torchvision` Faster R-CNN (BSD) oder Detektion per Claude-Vision-API (Schicht 3, wie in `pdf_erkennung.py` vorgesehen). Bei Vision-API: Bild + Frage nach Maßtexten mit Bounding-Boxes; Ground-Truth aus dem Generator eignet sich als Eval-Set (`shared`-Ansatz: Modell nie ungeprüft übernehmen).
-- Domain-Gap beachten: synthetische PNGs zusätzlich mit Rauschen, Schräglage, JPEG-Artefakten augmentieren (PIL, bereits Abhängigkeit).
+### Stufe 4 — Scan-Zeichnungen mit docTR (läuft bereits im lokalen Projekt)
+- docTR (Apache 2.0) `db_resnet50` ist gesetzt; `doctr_export.py` liefert den Datensatz, Datenmix siehe §4.5.
+- Ablauf: Generator → Export mit `--scan` → Training (Referenzskript) → Bewertung „Maßkontrolle“ auf echten Scans → Korrekturen als Ground-Truth zurück in den Datenmix.
+- Nach der Detektion bleibt der Text zu lesen (docTR-Recognition oder Tesseract, bereits im Projekt) und mit den Parsern aus `pruefberichte.masse_aus_text_extrahieren` in Nennmaß/Toleranz zu zerlegen; die Eval (`zeichnungs_eval.py`) nimmt jeden Erkenner mit `x_pdf/y_pdf`, also auch einen docTR-Wrapper (Pixel ÷ Skala).
+- Lizenzhinweis: `ultralytics` (YOLO) wäre **AGPL-3.0** und bleibt außen vor; YOLO-Labels werden nur als neutrales Austauschformat erzeugt.
 
 ---
 
@@ -185,3 +234,7 @@ Testumgebung ohne Windows: `pip install pdfplumber reportlab` reicht für Genera
 3. **scikit-learn** (BSD) für Stufe 3 freigeben, oder rein Standardbibliothek?
 4. Ist ein Detektor auf Bildern (Stufe 4) überhaupt nötig, d. h. kommen **gescannte** Zeichnungen vor, oder immer CAD-PDFs mit Text?
 5. Welche Toleranzen/Feature-Arten fehlen im Generator für deine typischen Teile (z. B. Freistiche DIN 509, Passfedernuten, Kegel, Zentrierbohrungen, Kernlochangaben)?
+6. Die Planung vom 21.09. (gestern Abend) liegt mir nicht vor. Bitte die Kernpunkte hier einfügen oder die
+   lokale Planungsdatei aus `C:\Python\QS-Suite` ins Repo legen, damit Generator und Export daran ausgerichtet werden.
+7. Welche docTR-Version und welches Trainingsskript (PyTorch/TensorFlow) sind lokal im Einsatz? Davon hängt ab, ob
+   `img_dimensions` als (Breite, Höhe) oder (Höhe, Breite) erwartet wird.

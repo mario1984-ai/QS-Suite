@@ -69,6 +69,7 @@ C:\QS-Suite\
 |---|---|
 | zeichnungsgenerator.py | Synthetische Zeichnungen + Ground-Truth für Training/Test |
 | zeichnungs_eval.py | Kennzahlen der Maßerkennung (Präzision/Recall/F1) |
+| doctr_export.py | Generator-Ausgabe → docTR-Detektionsdatensatz (images/ + labels.json), optional Scan-Simulation |
 | tests/ | Unit-Tests: `python -m unittest discover -s tests -v` |
 
 Details: `docs/PLAN_Zeichnungserkennung.md`
